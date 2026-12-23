@@ -184,6 +184,16 @@ This allows bots and search engines, as well as users with JavaScript disabled, 
 <span id="typed"></span>
 ```
 
+Attributes on the child elements, such as `class` and `style`, are preserved
+on the typed output, so individual strings can be styled differently:
+
+```html
+<div id="typed-strings">
+  <p class="text-red">This line is red.</p>
+  <p class="text-orange">This line is orange.</p>
+</div>
+```
+
 ### Type Pausing
 
 You can pause in the middle of a string for a given amount of time by including an escape character.

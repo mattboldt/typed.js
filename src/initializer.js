@@ -90,7 +90,7 @@ export default class Initializer {
       if (stringsLength) {
         for (let i = 0; i < stringsLength; i += 1) {
           const stringEl = strings[i];
-          self.strings.push(stringEl.innerHTML.trim());
+          self.strings.push(this.getStringFromElement(stringEl));
         }
       }
     }
@@ -144,6 +144,32 @@ export default class Initializer {
       this.appendCursorAnimationCss(self);
       this.appendFadeOutAnimationCss(self);
     }
+  }
+
+  /**
+   * Read one string from a stringsElement child.
+   *
+   * The child's inner HTML is the string. Its class/style (and other
+   * attributes, except id, which would duplicate the hidden source
+   * element) are preserved on a wrapping span so per-string styling
+   * such as `<p class="text-red">line 1</p>` is not silently dropped.
+   * A span is used instead of the original tag so block-level children
+   * do not change the layout of the typed output. Children without
+   * attributes keep the previous behaviour exactly.
+   * @param {HTMLElement} stringEl child element of stringsElement
+   * @returns {string} the string to type
+   * @private
+   */
+  getStringFromElement(stringEl) {
+    const inner = stringEl.innerHTML.trim();
+    const attrs = Array.prototype.slice
+      .apply(stringEl.attributes || [])
+      .filter((attr) => attr.name !== 'id');
+    if (!attrs.length) return inner;
+    const wrapper = document.createElement('span');
+    attrs.forEach((attr) => wrapper.setAttribute(attr.name, attr.value));
+    wrapper.innerHTML = inner;
+    return wrapper.outerHTML;
   }
 
   getCurrentElContent(self) {
