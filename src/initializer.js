@@ -130,9 +130,7 @@ export default class Initializer {
 
     self.pause = {
       status: false,
-      typewrite: true,
-      curString: '',
-      curStrPos: 0,
+      resume: null,
     };
 
     // When the typing is complete (when not looped)

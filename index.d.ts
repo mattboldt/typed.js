@@ -204,13 +204,10 @@ declare module 'typed.js' {
      */
     private complete;
     /**
-     * Has the typing been stopped
-     * @param {string} curString the current string in the strings array
-     * @param {number} curStrPos the current position in the curString
-     * @param {boolean} isTyping
+     * Hold the exact pending step if its timer fires while stopped.
      * @private
      */
-    private setPauseStatus;
+    private schedule;
     /**
      * Toggle the blinking cursor
      * @param {boolean} isBlinking
