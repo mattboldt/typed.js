@@ -43,11 +43,10 @@ export default class Typed {
     if (this.typingComplete) return;
     if (!this.pause.status) return;
     this.pause.status = false;
-    if (this.pause.typewrite) {
-      this.typewrite(this.pause.curString, this.pause.curStrPos);
-    } else {
-      this.backspace(this.pause.curString, this.pause.curStrPos);
-    }
+    // An unexpired timer is already going to continue the animation.
+    const resume = this.pause.resume;
+    this.pause.resume = null;
+    if (resume) resume();
     this.options.onStart(this.arrayPos, this);
   }
 
@@ -66,7 +65,9 @@ export default class Typed {
    * @public
    */
   reset(restart = true) {
-    clearInterval(this.timeout);
+    clearTimeout(this.timeout);
+    this.pause.resume = null;
+    this.pause.status = false;
     this.replaceText('');
     if (this.cursor && this.cursor.parentNode) {
       this.cursor.parentNode.removeChild(this.cursor);
@@ -92,11 +93,11 @@ export default class Typed {
 
     // If typing has completed already, we need to start it up again from where it left off
     if (this.shouldBackspace) {
-      this.timeout = setTimeout(() => {
+      this.schedule(() => {
         this.backspace(prevString, prevString.length - 1);
       }, this.backDelay);
     } else {
-      this.timeout = setTimeout(() => {
+      this.schedule(() => {
         this.arrayPos++;
         this.typewrite(this.strings[this.sequence[this.arrayPos]], 0);
       }, this.backDelay);
@@ -115,7 +116,7 @@ export default class Typed {
 
     if (this.bindInputFocusEvents) this.bindFocusEvents();
 
-    this.timeout = setTimeout(() => {
+    this.schedule(() => {
       // If the strPos is 0, we're starting from the beginning of a string
       // else, we're starting with a previous string that needs to be backspaced first
       if (this.strPos === 0) {
@@ -141,13 +142,8 @@ export default class Typed {
     const humanize = this.humanizer(this.typeSpeed);
     let numChars = 1;
 
-    if (this.pause.status === true) {
-      this.setPauseStatus(curString, curStrPos, true);
-      return;
-    }
-
     // contain typing function in a timeout humanize'd delay
-    this.timeout = setTimeout(() => {
+    this.schedule(() => {
       // skip over any HTML chars
       curStrPos = htmlParser.typeHtmlChars(curString, curStrPos, this);
 
@@ -191,7 +187,7 @@ export default class Typed {
       }
 
       // timeout for any pause after a character
-      this.timeout = setTimeout(() => {
+      this.schedule(() => {
         // Accounts for blinking while paused
         this.toggleBlinking(false);
 
@@ -261,11 +257,11 @@ export default class Typed {
     }
 
     if (this.shouldBackspace) {
-      this.timeout = setTimeout(() => {
+      this.schedule(() => {
         this.backspace(curString, curStrPos);
       }, this.backDelay);
     } else {
-      this.timeout = setTimeout(() => {
+      this.schedule(() => {
         this.arrayPos++;
         this.typewrite(this.strings[this.sequence[this.arrayPos]], 0);
       }, this.backDelay);
@@ -279,16 +275,12 @@ export default class Typed {
    * @private
    */
   backspace(curString, curStrPos) {
-    if (this.pause.status === true) {
-      this.setPauseStatus(curString, curStrPos, false);
-      return;
-    }
     if (this.fadeOut) return this.initFadeOut();
 
     this.toggleBlinking(false);
     const humanize = this.humanizer(this.backSpeed);
 
-    this.timeout = setTimeout(() => {
+    this.schedule(() => {
       curStrPos = htmlParser.backSpaceHtmlChars(curString, curStrPos, this);
       // replace text with base text + typed characters
       const curStringAtPosition = curString.substring(0, curStrPos);
@@ -366,16 +358,18 @@ export default class Typed {
   }
 
   /**
-   * Has the typing been stopped
-   * @param {string} curString the current string in the strings array
-   * @param {number} curStrPos the current position in the curString
-   * @param {boolean} isTyping
+   * Hold the exact pending step if its timer fires while stopped.
    * @private
    */
-  setPauseStatus(curString, curStrPos, isTyping) {
-    this.pause.typewrite = isTyping;
-    this.pause.curString = curString;
-    this.pause.curStrPos = curStrPos;
+  schedule(callback, delay) {
+    this.timeout = setTimeout(() => {
+      if (this.pause.status) {
+        this.pause.resume = callback;
+      } else {
+        callback();
+      }
+    }, delay);
+    return this.timeout;
   }
 
   /**
@@ -421,7 +415,7 @@ export default class Typed {
   initFadeOut() {
     this.el.className += ` ${this.fadeOutClass}`;
     if (this.cursor) this.cursor.className += ` ${this.fadeOutClass}`;
-    return setTimeout(() => {
+    return this.schedule(() => {
       this.arrayPos++;
       this.replaceText('');
 
